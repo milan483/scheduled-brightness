@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+
+if [ -z "${HOME:-}" ] || [ "${HOME#/}" = "$HOME" ]; then
+    printf '%s\n' "scheduled-brightness: HOME must be an absolute path" >&2
+    exit 2
+fi
+
+home_dir=$(CDPATH= cd -- "$HOME" && pwd -P) || {
+    printf '%s\n' "scheduled-brightness: HOME is not accessible" >&2
+    exit 2
+}
+
+if [ ! -x /usr/bin/python3 ]; then
+    printf '%s\n' "scheduled-brightness: /usr/bin/python3 is unavailable" >&2
+    exit 2
+fi
+
+export PYTHONPATH="$home_dir/.local/lib/scheduled-brightness"
+exec /usr/bin/python3 -P -S -m scheduled_brightness.cli "$@"

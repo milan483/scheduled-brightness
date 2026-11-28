@@ -1,0 +1,57 @@
+name: Bug report
+description: Report a reproducible problem with installation or runtime behavior.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before submitting, run `scheduled-brightness doctor` when possible.
+        Review all logs and remove usernames, local paths, display labels,
+        serial numbers and other personal information.
+  - type: input
+    id: distribution
+    attributes:
+      label: Distribution and version
+      placeholder: CachyOS (version)
+    validations:
+      required: true
+  - type: input
+    id: plasma
+    attributes:
+      label: KDE Plasma version
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Display connection/type
+      description: Do not include serial numbers or personal display names.
+      placeholder: Internal panel / external HDMI display
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: Describe the commands and actions that reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior and redacted output
+    validations:
+      required: true

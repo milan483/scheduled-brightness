@@ -1,0 +1,15 @@
+[Unit]
+Description=Run scheduled brightness evaluation every minute
+
+[Timer]
+OnStartupSec=0
+OnCalendar=*-*-* *:*:00
+AccuracySec=5s
+Persistent=true
+OnClockChange=true
+OnTimezoneChange=true
+WakeSystem=false
+Unit=scheduled-brightness.service
+
+[Install]
+WantedBy=timers.target

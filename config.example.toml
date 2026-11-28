@@ -1,0 +1,16 @@
+# Generic example only. The setup wizard discovers the exact display selector.
+# The installer never copies or activates this file.
+[brightness]
+day = 70
+night = 20
+minimum = 10
+
+[schedule]
+morning_start = "06:00"
+evening_start = "18:00"
+transition_minutes = 120
+curve = "smoothstep"
+
+[display]
+label = "REPLACE_WITH_EXACT_POWERDEVIL_LABEL"
+is_internal = false

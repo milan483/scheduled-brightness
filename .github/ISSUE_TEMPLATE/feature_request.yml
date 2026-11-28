@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest a focused improvement to Scheduled Brightness.
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Describe the user need or limitation.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Explain how the feature should work.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility and safety considerations
+      description: Note any effects on PowerDevil, systemd, display hardware or user configuration.
+    validations:
+      required: false

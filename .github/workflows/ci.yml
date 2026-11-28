@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run automated tests
+        run: python -m unittest discover -s tests -v
+      - name: Compile Python sources
+        run: python -m compileall -q scheduled_brightness tests
+      - name: Validate shell entrypoints
+        run: |
+          bash -n install.sh uninstall.sh
+          sh -n bin/scheduled-brightness
+      - name: Validate systemd user units
+        env:
+          XDG_RUNTIME_DIR: ${{ runner.temp }}/systemd-runtime
+        run: |
+          mkdir -p "$XDG_RUNTIME_DIR"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          env -u DBUS_SESSION_BUS_ADDRESS systemd-analyze --user verify systemd/user/scheduled-brightness.service systemd/user/scheduled-brightness.timer
+          systemd-analyze calendar '*-*-* *:*:00'

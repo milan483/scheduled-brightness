@@ -1,0 +1,34 @@
+[Unit]
+Description=Evaluate the scheduled brightness target once
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -P -S -c "from scheduled_brightness.controller import main; raise SystemExit(main())"
+Environment=PATH=/usr/bin
+Environment=PYTHONPATH=%h/.local/lib/scheduled-brightness
+TimeoutStartSec=20s
+Restart=no
+RuntimeDirectory=scheduled-brightness
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+ProtectProc=invisible
+ProcSubset=pid
