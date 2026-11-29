@@ -1,5 +1,6 @@
 # Scheduled Brightness
 
+[![Latest release](https://img.shields.io/github/v/release/milan483/scheduled-brightness?sort=semver)](https://github.com/milan483/scheduled-brightness/releases/latest)
 [![CI](https://github.com/milan483/scheduled-brightness/actions/workflows/ci.yml/badge.svg)](https://github.com/milan483/scheduled-brightness/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
@@ -30,6 +31,9 @@ short-lived controller, which exits after each evaluation.
   control.
 - Python 3.11 or newer at `/usr/bin/python3`.
 - `systemctl`, `systemd-analyze` and `busctl`.
+- Bash for the guided installer.
+- Git to use the clone instructions, or a browser and `tar` to use the
+  downloadable source archive.
 - A display that exposes brightness through the PowerDevil ScreenBrightness
   D-Bus interface.
 
@@ -41,17 +45,22 @@ verified.
 
 ## Quick start
 
-Clone the repository and run the guided installer as your normal desktop user:
+Install the versioned v0.1.0 release as your normal desktop user:
 
 ```sh
-git clone https://github.com/milan483/scheduled-brightness.git
+git clone --branch v0.1.0 --depth 1 https://github.com/milan483/scheduled-brightness.git
 cd scheduled-brightness
 ./install.sh
 ```
 
+Alternatively, download the **v0.1.0 source archive** from
+[GitHub Releases](https://github.com/milan483/scheduled-brightness/releases/latest),
+extract it, and run `./install.sh` from the extracted directory.
+
 The installer previews the files it will manage and asks for confirmation.
 It does not use root privileges, install packages, create configuration,
-enable the timer or change brightness.
+enable the timer, enable user lingering or change brightness. The timer stays
+disabled until you explicitly run the `enable` command.
 
 Create a configuration with the interactive wizard:
 
