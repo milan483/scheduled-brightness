@@ -7,24 +7,43 @@
 - `/usr/bin/systemctl` and `/usr/bin/systemd-analyze`.
 - `/usr/bin/busctl` and an active KDE Plasma Wayland session with PowerDevil
   for display discovery and controller operation.
+- Bash to run `install.sh`.
+- Git to clone the repository, or `tar` to extract the release archive.
 
 No root privileges, package manager or third-party Python dependency is
 required. The installer does not install missing software.
 
 ## Install
 
-Clone the repository and run the installer as your normal desktop user:
+Use the versioned v0.1.0 release rather than an unpinned development checkout.
+
+### Option 1: Clone the release tag
+
+Run as your normal desktop user:
 
 ```sh
-git clone https://github.com/milan483/scheduled-brightness.git
+git clone --branch v0.1.0 --depth 1 https://github.com/milan483/scheduled-brightness.git
 cd scheduled-brightness
 ./install.sh
 ```
 
-The script checks the interpreter and current user, then runs the existing
-Python installer in preview mode. Review the planned files and confirm to
-continue. For non-interactive use, pass `--yes` only after reviewing the
-preview.
+### Option 2: Download the release archive
+
+Download the v0.1.0 source archive from
+[GitHub Releases](https://github.com/milan483/scheduled-brightness/releases/latest),
+extract it, and run the installer from the extracted directory:
+
+```sh
+tar -xzf scheduled-brightness-0.1.0.tar.gz
+cd scheduled-brightness-0.1.0
+./install.sh
+```
+
+Do not run the installer as root. It checks the interpreter and current user,
+then runs the Python installer in preview mode. Review the planned files and
+confirm to continue. For non-interactive use, pass `--yes` only after
+reviewing the preview. The option skips only the confirmation prompt; it does
+not enable or start the timer.
 
 ```sh
 ./install.sh --yes
