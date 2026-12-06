@@ -7,23 +7,28 @@ export PATH
 ROOT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 PYTHON="/usr/bin/python3"
 ASSUME_YES=0
+GUIDED_SETUP=1
 
 usage() {
     cat <<'EOF'
-Usage: ./install.sh [--yes]
+Usage: ./install.sh [--yes] [--no-guided-setup]
 
 Preview and install Scheduled Brightness for the current user.
-The timer remains disabled. This script never uses sudo or installs packages.
+Guided onboarding offers setup and activation; activation always requires confirmation.
+This script never uses root privileges or installs packages.
 
 Options:
-  --yes       Skip the interactive install confirmation after showing the preview.
-  -h, --help  Show this help.
+  --yes               Skip the install confirmation after reviewing the preview.
+                       This does not skip setup or authorize activation.
+  --no-guided-setup   Install files only; configure and activate later.
+  -h, --help          Show this help.
 EOF
 }
 
 while (($#)); do
     case "$1" in
         --yes) ASSUME_YES=1 ;;
+        --no-guided-setup) GUIDED_SETUP=0 ;;
         -h|--help) usage; exit 0 ;;
         *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
     esac
@@ -73,10 +78,14 @@ printf '\n%s\n' "Installing..."
 
 COMMAND="$HOME_DIR/.local/bin/scheduled-brightness"
 printf '\n%s\n' "Installation complete."
-printf '%s\n' "The timer is still disabled and no brightness was changed."
-printf '\n%s\n' "Next steps:"
-printf '  %q setup\n' "$COMMAND"
-printf '  %q preview\n' "$COMMAND"
-printf '  %q doctor\n' "$COMMAND"
-printf '\n%s\n' "After reviewing the preview, enable explicitly with:"
-printf '  %q enable\n' "$COMMAND"
+if ((GUIDED_SETUP == 1)); then
+    "$PYTHON" -m scheduled_brightness.onboarding
+else
+    printf '%s\n' "Guided setup skipped; the timer remains disabled."
+    printf '\n%s\n' "Next steps:"
+    printf '  %q setup\n' "$COMMAND"
+    printf '  %q preview\n' "$COMMAND"
+    printf '  %q doctor\n' "$COMMAND"
+    printf '\n%s\n' "After reviewing the preview, enable explicitly with:"
+    printf '  %q enable\n' "$COMMAND"
+fi

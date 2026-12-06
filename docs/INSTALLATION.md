@@ -9,6 +9,7 @@
   for display discovery and controller operation.
 - Bash to run `install.sh`.
 - Git to clone the repository, or `tar` to extract the release archive.
+- `curl` only to download the optional online bootstrap script.
 
 No root privileges, package manager or third-party Python dependency is
 required. The installer does not install missing software.
@@ -17,7 +18,36 @@ required. The installer does not install missing software.
 
 Use the versioned v0.1.0 release rather than an unpinned development checkout.
 
-### Option 1: Clone the release tag
+### Option 1: Online bootstrap
+
+Download the standalone bootstrap from the official repository, inspect it,
+then run it with an exact published version:
+
+```sh
+curl -fsSLo install_online.py https://raw.githubusercontent.com/milan483/scheduled-brightness/main/install_online.py
+```
+
+Inspect the downloaded install_online.py before executing it. After reviewing it, run:
+
+```sh
+python3 install_online.py --version 0.1.0
+```
+
+The bootstrap resolves only the requested GitHub release tag, requires the
+matching source archive and GitHub's SHA-256 asset digest, verifies the archive
+before extraction, rejects unsafe archive entries, and then runs the included
+installer. It refuses drafts, prereleases, missing digests, unexpected hosts
+and oversized downloads. It does not pipe remote code into a shell. The
+bootstrap itself is executable code and must be obtained from the official
+repository over HTTPS and reviewed.
+
+The core installer and runtime controller remain offline. Use a published
+version that includes the features you need; v0.1.0 is the currently published
+release and predates the guided-onboarding changes in this work. The online
+bootstrap installs only the exact release requested; the new guided flow will
+be available through it after a later release is published.
+
+### Option 2: Clone the release tag
 
 Run as your normal desktop user:
 
@@ -27,7 +57,7 @@ cd scheduled-brightness
 ./install.sh
 ```
 
-### Option 2: Download the release archive
+### Option 3: Download the release archive
 
 Download the v0.1.0 source archive from
 [GitHub Releases](https://github.com/milan483/scheduled-brightness/releases/latest),
@@ -61,10 +91,20 @@ The installer:
    needed.
 7. Confirms that the timer remains disabled/inactive and the service inactive.
 
-A fresh installation does **not** create or modify configuration, enable or
+The file-deployment stage does not create or modify configuration, enable or
 start the timer, enable user lingering, install packages, use root privileges
-or change brightness. The installer does not run the setup wizard
-automatically.
+or change brightness. On an interactive terminal, the installer then launches
+guided onboarding. It offers to create a configuration or reuse an existing
+one, runs the read-only activation preview, and asks you to type `enable`
+before activating the timer. Setup and preview do not change brightness; the
+first timer evaluation may. If you skip setup or activation, the timer stays
+disabled. Non-interactive installations skip onboarding.
+
+`--yes` skips only the file-install confirmation; it does not authorize setup
+or activation. For a non-interactive install, review the preview first and pass
+`--yes`; onboarding will be skipped because no terminal is available. Use
+`--no-guided-setup` to install files without launching onboarding even in an
+interactive session.
 
 The installed command is:
 
@@ -76,7 +116,8 @@ If `~/.local/bin` is not in your `PATH`, use that full path.
 
 ## Configure
 
-Run the interactive setup wizard inside your KDE Plasma session:
+If you skipped guided onboarding, run the interactive setup wizard inside
+your KDE Plasma session:
 
 ```sh
 ~/.local/bin/scheduled-brightness setup

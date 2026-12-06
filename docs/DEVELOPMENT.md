@@ -17,7 +17,7 @@ Run from the repository root:
 
 ```sh
 python3 -m unittest discover -s tests -v
-python3 -m compileall -q scheduled_brightness tests
+python3 -m compileall -q scheduled_brightness tests install_online.py
 bash -n install.sh uninstall.sh
 sh -n bin/scheduled-brightness
 systemd-analyze --user verify \
@@ -60,6 +60,8 @@ PowerDevil integration. Static unit validation is not runtime activation.
 | `scheduled_brightness/state.py` | Locked, atomic runtime state and recovery |
 | `scheduled_brightness/deployment.py` | Manifest-based per-user install/uninstall |
 | `scheduled_brightness/setup.py` | Interactive display and configuration wizard |
+| `scheduled_brightness/onboarding.py` | Source-tree post-install setup, preview and explicit activation flow; intentionally not copied into the managed runtime package |
+| `install_online.py` | Standalone, version-pinned release bootstrap; not installed at runtime |
 | `scheduled_brightness/admin.py` | Read-only diagnostics and explicit timer controls |
 | `scheduled_brightness/cli.py` | Public management command dispatcher |
 | `bin/scheduled-brightness` | Installed command launcher |

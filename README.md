@@ -34,6 +34,7 @@ short-lived controller, which exits after each evaluation.
 - Bash for the guided installer.
 - Git to use the clone instructions, or a browser and `tar` to use the
   downloadable source archive.
+- `curl` only if you choose to download the optional online bootstrap script.
 - A display that exposes brightness through the PowerDevil ScreenBrightness
   D-Bus interface.
 
@@ -45,7 +46,34 @@ verified.
 
 ## Quick start
 
-Install the versioned v0.1.0 release as your normal desktop user:
+Install as your normal desktop user. The optional online bootstrap accepts an
+exact published release version and verifies the release asset's SHA-256 digest
+before extracting or executing its installer:
+
+```sh
+curl -fsSLo install_online.py https://raw.githubusercontent.com/milan483/scheduled-brightness/main/install_online.py
+```
+
+Inspect the downloaded install_online.py before executing it. After reviewing it, run:
+
+```sh
+python3 install_online.py --version 0.1.0
+```
+
+Use the latest published version that contains the features you want; v0.1.0
+is the currently published release and predates the guided-onboarding changes
+in this work. The online bootstrap installs only the exact release requested;
+the new guided flow will be available through it after a later release is
+published.
+
+The bootstrap refuses draft or prerelease
+tags, missing digests, unexpected download hosts, oversized archives and unsafe
+tar entries. It does not pipe downloaded code into a shell. The bootstrap
+script itself is executable code, so obtain it from the official repository
+over HTTPS and review it before running it. Network access is limited to this
+opt-in installation step; the installed controller remains offline.
+
+For an offline installation, clone a versioned release tag:
 
 ```sh
 git clone --branch v0.1.0 --depth 1 https://github.com/milan483/scheduled-brightness.git
@@ -53,16 +81,25 @@ cd scheduled-brightness
 ./install.sh
 ```
 
-Alternatively, download the **v0.1.0 source archive** from
+Alternatively, download the source archive from
 [GitHub Releases](https://github.com/milan483/scheduled-brightness/releases/latest),
 extract it, and run `./install.sh` from the extracted directory.
 
 The installer previews the files it will manage and asks for confirmation.
-It does not use root privileges, install packages, create configuration,
-enable the timer, enable user lingering or change brightness. The timer stays
-disabled until you explicitly run the `enable` command.
+After installation, an interactive terminal launches guided onboarding. It
+offers to create a configuration or reuse an existing one, then runs the
+existing read-only preview and offers timer activation. Activation requires
+typing `enable`; setup and preview are read-only and do not change brightness.
+The first timer evaluation may change hardware brightness. If you skip
+activation, the timer remains disabled. The installer does not use root
+privileges, install packages or enable user lingering.
 
-Create a configuration with the interactive wizard:
+To install files only, use `./install.sh --no-guided-setup`. Non-interactive
+installations also skip guided onboarding; after reviewing the install preview,
+pass `--yes` to proceed without the file-install prompt. `--yes` skips only that
+confirmation; it never authorizes timer activation.
+
+If you skipped guided setup, create a configuration with the wizard:
 
 ```sh
 ~/.local/bin/scheduled-brightness setup
@@ -102,9 +139,11 @@ above.
 Use `scheduled-brightness --help` or `scheduled-brightness COMMAND --help`
 for command options.
 
-The timer is disabled after installation. The setup wizard does not activate
-it. Disabling the timer does not interrupt a one-shot service invocation that
-is already running; that invocation is allowed to finish.
+The file-deployment stage leaves the timer disabled. Interactive guided
+onboarding offers activation only after a read-only preview and explicit
+confirmation; if you skip activation, the timer remains disabled. Disabling
+the timer does not interrupt a one-shot service invocation that is already
+running; that invocation is allowed to finish.
 
 ## Configuration
 
