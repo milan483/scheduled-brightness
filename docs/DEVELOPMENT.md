@@ -117,6 +117,23 @@ The measurement included the service sandbox and waited child processes.
 This is one reference-system measurement, not a universal guarantee. See
 [architecture](ARCHITECTURE.md) for scope and limitations.
 
+## Release integrity
+
+Create version tags only from the final merged release commit. Sign each new
+release tag and verify it before publishing:
+
+```sh
+git tag -s vX.Y.Z -m "Scheduled Brightness vX.Y.Z"
+git tag -v vX.Y.Z
+```
+
+Do not move or delete a published `v*` tag. Repository rules protect matching
+release tags against updates and deletion. Build release archives from the
+exact tagged commit and publish the SHA-256 digest with the release assets.
+
+The existing v0.2.0 tag predates this signing procedure and remains unchanged.
+Apply signed-tag requirements to subsequent releases.
+
 ## Pull requests
 
 Before opening a pull request:

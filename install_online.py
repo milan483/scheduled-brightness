@@ -228,9 +228,11 @@ def _safe_extract_archive(data: bytes, version: str, destination: Path) -> Path:
                 raise BootstrapError("release archive contains an unsafe file mode")
             entries.append((member, parts))
 
-        for key in regular_files:
-            parts = key.split("/")
-            if any("/".join(parts[:index]) in regular_files for index in range(1, len(parts))):
+        for _member, parts in entries:
+            if any(
+                "/".join(parts[:index]) in regular_files
+                for index in range(1, len(parts))
+            ):
                 raise BootstrapError("release archive contains a file used as a parent directory")
 
         required = {
