@@ -223,12 +223,21 @@ class OnlineInstallerTests(unittest.TestCase):
                 )
 
     def test_archive_is_safely_extracted_and_project_version_checked(self):
-        data = make_archive()
+        data = make_archive(
+            extra_members=[
+                tar_entry(
+                    f"{ROOT}/empty-directory/",
+                    mode=0o755,
+                    member_type=tarfile.DIRTYPE,
+                )
+            ]
+        )
         with TemporaryDirectory() as temporary:
             source = install_online._safe_extract_archive(data, VERSION, Path(temporary))
             self.assertEqual(source.name, ROOT)
             self.assertTrue((source / "install.sh").is_file())
             self.assertTrue((source / "scheduled_brightness" / "__init__.py").is_file())
+            self.assertTrue((source / "empty-directory").is_dir())
 
     def test_archive_project_version_must_match_requested_release(self):
         data = make_archive(project_version="1.2.3")
@@ -297,6 +306,18 @@ class OnlineInstallerTests(unittest.TestCase):
                 [
                     tar_entry(f"{ROOT}/blocked"),
                     tar_entry(f"{ROOT}/blocked/child"),
+                ],
+                "file used as a parent directory",
+            ),
+            (
+                "file parent collision with empty directory",
+                [
+                    tar_entry(f"{ROOT}/blocked"),
+                    tar_entry(
+                        f"{ROOT}/blocked/child/",
+                        mode=0o755,
+                        member_type=tarfile.DIRTYPE,
+                    ),
                 ],
                 "file used as a parent directory",
             ),
