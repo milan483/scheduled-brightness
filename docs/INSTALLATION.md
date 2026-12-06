@@ -25,7 +25,11 @@ then run it with an exact published version:
 
 ```sh
 curl -fsSLo install_online.py https://raw.githubusercontent.com/milan483/scheduled-brightness/main/install_online.py
-# Review install_online.py before executing it.
+```
+
+Inspect the downloaded install_online.py before executing it. After reviewing it, run:
+
+```sh
 python3 install_online.py --version 0.1.0
 ```
 
