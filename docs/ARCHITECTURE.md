@@ -6,9 +6,11 @@ Scheduled Brightness adjusts a selected display's hardware brightness according
 to local time. It uses KDE PowerDevil for brightness access and a systemd user
 timer to invoke a short-lived Python controller.
 
-The project deliberately has no custom resident daemon, GUI, network access,
-ambient-light sensor, software dimming, Night Light control, direct DDC/CI
-writes or third-party Python runtime dependency.
+The installed runtime deliberately has no custom resident daemon, GUI, network
+access, ambient-light sensor, software dimming, Night Light control, direct
+DDC/CI writes or third-party Python runtime dependency. The optional
+`install_online.py` bootstrap is separate from the runtime and accesses only
+GitHub release metadata and the exact requested release archive.
 
 ## Configuration and scheduling
 
@@ -162,8 +164,10 @@ The timer evaluates once per minute. It also uses:
 
 Missed minute events are not replayed individually. A single invocation
 calculates the target for the current local time. Enabling the timer starts it
-immediately because of `OnStartupSec=0`. The installer never enables or starts
-the timer and does not enable user lingering.
+immediately because of `OnStartupSec=0`. The file-deployment stage never
+enables or starts the timer. Interactive post-install onboarding may offer
+activation after a read-only preview and explicit `enable` confirmation. The
+installer does not enable user lingering.
 
 ## Installation and removal
 
@@ -182,10 +186,12 @@ The uninstaller removes only unchanged manifest-owned files. It preserves
 configuration and unrelated files. Active/enabled units block normal removal;
 an explicit deactivation option is required to stop and disable them.
 
-A fresh installation leaves the timer disabled/inactive and does not create
-configuration, change brightness or enable lingering. See
-[installation and removal](INSTALLATION.md) for the guided commands and
-confirmation boundaries.
+The file-deployment stage leaves the timer disabled/inactive and does not
+create configuration, change brightness or enable lingering. Optional guided
+onboarding can create configuration and offers activation only after the
+read-only preview and explicit confirmation. See
+[installation and removal](INSTALLATION.md) for the commands and confirmation
+boundaries.
 
 ## Resource use
 

@@ -30,7 +30,7 @@ jobs:
       - name: Run automated tests
         run: python -m unittest discover -s tests -v
       - name: Compile Python sources
-        run: python -m compileall -q scheduled_brightness tests
+        run: python -m compileall -q scheduled_brightness tests install_online.py
       - name: Validate shell entrypoints
         run: |
           bash -n install.sh uninstall.sh

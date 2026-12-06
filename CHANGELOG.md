@@ -2,6 +2,15 @@
 
 Notable user-visible changes are recorded here.
 
+## [Unreleased]
+
+### Installation and onboarding
+
+- Add an interactive post-install flow for configuration, read-only preview and optional timer activation.
+- Reuse existing configuration by default and require the existing explicit `enable` confirmation before activation.
+- Add a separate exact-version online bootstrap that verifies GitHub release SHA-256 metadata and safely extracts the archive before running the installer.
+- Keep the core installer and installed runtime offline; no root privileges or package installation are introduced.
+
 ## [0.1.0] - 2026-11-29
 
 First public release.

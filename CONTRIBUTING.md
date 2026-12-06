@@ -48,8 +48,11 @@ display brightness.
 - Keep pull requests focused and explain the user-visible effect.
 - Add or update automated tests for behavioral changes.
 - Preserve disabled-by-default installation and explicit activation.
-- Do not add network installation, root privileges, package installation or
-  third-party runtime dependencies without prior discussion.
+- Keep network access out of the installed runtime. The optional online
+  bootstrap must remain a separate, explicitly invoked, exact-version and
+  SHA-256-verified release installer. Any broader network installation,
+  privileged operation, package installation or third-party runtime
+  dependency requires prior discussion.
 - Document known compatibility limitations and native test conditions.
 - Do not include private machine configuration, credentials, raw personal
   logs or unrelated local changes.

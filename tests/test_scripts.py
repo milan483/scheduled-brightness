@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 import subprocess
+import sys
 import unittest
 
 
@@ -38,10 +39,12 @@ class ScriptTests(unittest.TestCase):
             with self.subTest(script=script.name):
                 self.assertTrue(script.stat().st_mode & 0o111)
 
-    def test_installer_is_local_and_does_not_activate_scheduler(self):
+    def test_installer_is_local_and_delegates_activation_to_guided_onboarding(self):
         script = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("deployment install --dry-run", script)
         self.assertIn("deployment install", script)
+        self.assertIn("scheduled_brightness.onboarding", script)
+        self.assertIn("--no-guided-setup", script)
         self.assertIn("PATH=/usr/bin:/bin", script)
         self.assertIn("/usr/bin/id -u", script)
         uninstaller = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
@@ -93,6 +96,24 @@ class ScriptTests(unittest.TestCase):
                     check=False,
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
+
+        guided_opt_out = subprocess.run(
+            [str(ROOT / "install.sh"), "--no-guided-setup", "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(guided_opt_out.returncode, 0, guided_opt_out.stderr)
+        self.assertIn("--no-guided-setup", guided_opt_out.stdout)
+
+        online = subprocess.run(
+            [sys.executable, str(ROOT / "install_online.py"), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(online.returncode, 0, online.stderr)
+        self.assertIn("--version", online.stdout)
 
 
 if __name__ == "__main__":

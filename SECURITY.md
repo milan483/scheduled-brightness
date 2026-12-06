@@ -22,9 +22,20 @@ Security-sensitive areas include:
 - Installation manifest validation, rollback and uninstallation.
 - systemd unit sandboxing and command execution.
 
-The installer is designed for the current unprivileged user. It should not
-require root privileges, download or execute remote code, or modify unrelated
-user files.
+The core `install.sh` installer is designed for the current unprivileged user.
+It does not download or execute remote code, require root privileges, or modify
+unrelated user files.
+
+The separate `install_online.py` bootstrap is an explicitly invoked exception.
+It resolves one exact published GitHub release, requires the matching source
+archive and GitHub's SHA-256 asset digest, verifies the archive before
+extraction, rejects links and unsafe paths, and only then runs the included
+`install.sh`. It refuses draft/prerelease releases, missing digests, unexpected
+hosts and oversized archives. It does not pipe downloaded code into a shell.
+The bootstrap itself is executable code: obtain it from the official
+repository over HTTPS and review it before running it. This flow trusts GitHub
+release metadata and the reviewed bootstrap source. The installed controller
+and scheduler do not use the network.
 
 Please allow time for investigation and a coordinated fix before public
 disclosure.
