@@ -34,6 +34,7 @@ short-lived controller, which exits after each evaluation.
 - Bash for the guided installer.
 - Git to use the clone instructions, or a browser and `tar` to use the
   downloadable source archive.
+- `sha256sum` to verify the optional downloaded archive and checksum sidecar.
 - `curl` only if you choose to download the optional online bootstrap script.
 - A display that exposes brightness through the PowerDevil ScreenBrightness
   D-Bus interface.
@@ -46,25 +47,24 @@ verified.
 
 ## Quick start
 
-Install as your normal desktop user. The optional online bootstrap accepts an
-exact published release version and verifies the release asset's SHA-256 digest
-before extracting or executing its installer:
+Install as your normal desktop user. The v0.2.0 online bootstrap downloads
+the exact published release and verifies its SHA-256 asset digest before
+extracting or executing the installer:
 
 ```sh
-curl -fsSLo install_online.py https://raw.githubusercontent.com/milan483/scheduled-brightness/main/install_online.py
+curl -fsSLo install_online.py https://raw.githubusercontent.com/milan483/scheduled-brightness/v0.2.0/install_online.py
 ```
 
-Inspect the downloaded install_online.py before executing it. After reviewing it, run:
+Inspect the downloaded `install_online.py` before executing it. After reviewing
+the source, run:
 
 ```sh
-python3 install_online.py --version 0.1.0
+python3 install_online.py --version 0.2.0
 ```
 
-Use the latest published version that contains the features you want; v0.1.0
-is the currently published release and predates the guided-onboarding changes
-in this work. The online bootstrap installs only the exact release requested;
-the new guided flow will be available through it after a later release is
-published.
+The v0.2.0 release includes guided post-install onboarding and the optional
+online bootstrap. The bootstrap installs only the exact published version
+requested; it does not resolve a moving latest tag.
 
 The bootstrap refuses draft or prerelease
 tags, missing digests, unexpected download hosts, oversized archives and unsafe
@@ -73,17 +73,24 @@ script itself is executable code, so obtain it from the official repository
 over HTTPS and review it before running it. Network access is limited to this
 opt-in installation step; the installed controller remains offline.
 
-For an offline installation, clone a versioned release tag:
+For an offline installation, clone the versioned v0.2.0 release tag:
 
 ```sh
-git clone --branch v0.1.0 --depth 1 https://github.com/milan483/scheduled-brightness.git
+git clone --branch v0.2.0 --depth 1 https://github.com/milan483/scheduled-brightness.git
 cd scheduled-brightness
 ./install.sh
 ```
 
-Alternatively, download the source archive from
-[GitHub Releases](https://github.com/milan483/scheduled-brightness/releases/latest),
-extract it, and run `./install.sh` from the extracted directory.
+Alternatively, download the v0.2.0 source archive and its SHA-256 sidecar from
+[GitHub Releases](https://github.com/milan483/scheduled-brightness/releases/latest).
+Verify the archive before extracting it:
+
+```sh
+sha256sum --check scheduled-brightness-0.2.0.tar.gz.sha256
+tar -xzf scheduled-brightness-0.2.0.tar.gz
+cd scheduled-brightness-0.2.0
+./install.sh
+```
 
 The installer previews the files it will manage and asks for confirmation.
 After installation, an interactive terminal launches guided onboarding. It

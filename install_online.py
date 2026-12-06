@@ -92,7 +92,7 @@ def _read_https_response(
 
 def _release_asset(version: str, *, opener: Opener) -> tuple[str, str, int]:
     if not isinstance(version, str) or VERSION_PATTERN.fullmatch(version) is None:
-        raise BootstrapError("version must be an exact numeric release such as 0.1.0")
+        raise BootstrapError("version must be an exact numeric release such as 0.2.0")
 
     tag = f"v{version}"
     metadata_url = f"{API_ROOT}/releases/tags/{tag}"
@@ -287,7 +287,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--version",
         required=True,
-        help="exact published release version, without the leading v (for example 0.1.0)",
+        help="exact published release version, without the leading v (for example 0.2.0)",
     )
     parser.add_argument(
         "--yes",
