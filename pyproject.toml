@@ -1,6 +1,6 @@
 [project]
 name = "scheduled-brightness"
-version = "0.1.0"
+version = "0.2.0"
 description = "Time-of-day hardware brightness scheduler for KDE Plasma Wayland"
 readme = "README.md"
 requires-python = ">=3.11"

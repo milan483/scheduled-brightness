@@ -9,6 +9,7 @@
   for display discovery and controller operation.
 - Bash to run `install.sh`.
 - Git to clone the repository, or `tar` to extract the release archive.
+- `sha256sum` to verify the optional release archive checksum sidecar.
 - `curl` only to download the optional online bootstrap script.
 
 No root privileges, package manager or third-party Python dependency is
@@ -16,7 +17,7 @@ required. The installer does not install missing software.
 
 ## Install
 
-Use the versioned v0.1.0 release rather than an unpinned development checkout.
+Use the versioned v0.2.0 release rather than an unpinned development checkout.
 
 ### Option 1: Online bootstrap
 
@@ -24,13 +25,13 @@ Download the standalone bootstrap from the official repository, inspect it,
 then run it with an exact published version:
 
 ```sh
-curl -fsSLo install_online.py https://raw.githubusercontent.com/milan483/scheduled-brightness/main/install_online.py
+curl -fsSLo install_online.py https://raw.githubusercontent.com/milan483/scheduled-brightness/v0.2.0/install_online.py
 ```
 
 Inspect the downloaded install_online.py before executing it. After reviewing it, run:
 
 ```sh
-python3 install_online.py --version 0.1.0
+python3 install_online.py --version 0.2.0
 ```
 
 The bootstrap resolves only the requested GitHub release tag, requires the
@@ -41,31 +42,34 @@ and oversized downloads. It does not pipe remote code into a shell. The
 bootstrap itself is executable code and must be obtained from the official
 repository over HTTPS and reviewed.
 
-The core installer and runtime controller remain offline. Use a published
-version that includes the features you need; v0.1.0 is the currently published
-release and predates the guided-onboarding changes in this work. The online
-bootstrap installs only the exact release requested; the new guided flow will
-be available through it after a later release is published.
+The core installer and runtime controller remain offline. The v0.2.0
+release includes guided post-install onboarding and the optional online
+bootstrap. The bootstrap installs only the exact published version requested;
+it does not resolve a moving latest tag. The documented bootstrap source is
+pinned to the v0.2.0 tag so the reviewed source and requested release version
+match.
 
 ### Option 2: Clone the release tag
 
 Run as your normal desktop user:
 
 ```sh
-git clone --branch v0.1.0 --depth 1 https://github.com/milan483/scheduled-brightness.git
+git clone --branch v0.2.0 --depth 1 https://github.com/milan483/scheduled-brightness.git
 cd scheduled-brightness
 ./install.sh
 ```
 
 ### Option 3: Download the release archive
 
-Download the v0.1.0 source archive from
-[GitHub Releases](https://github.com/milan483/scheduled-brightness/releases/latest),
-extract it, and run the installer from the extracted directory:
+Download the v0.2.0 source archive and its SHA-256 sidecar from
+[GitHub Releases](https://github.com/milan483/scheduled-brightness/releases/latest).
+Verify the archive before extracting it, then run the installer from the
+extracted directory:
 
 ```sh
-tar -xzf scheduled-brightness-0.1.0.tar.gz
-cd scheduled-brightness-0.1.0
+sha256sum --check scheduled-brightness-0.2.0.tar.gz.sha256
+tar -xzf scheduled-brightness-0.2.0.tar.gz
+cd scheduled-brightness-0.2.0
 ./install.sh
 ```
 

@@ -4,12 +4,19 @@ Notable user-visible changes are recorded here.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
 ### Installation and onboarding
 
-- Add an interactive post-install flow for configuration, read-only preview and optional timer activation.
-- Reuse existing configuration by default and require the existing explicit `enable` confirmation before activation.
-- Add a separate exact-version online bootstrap that verifies GitHub release SHA-256 metadata and safely extracts the archive before running the installer.
-- Keep the core installer and installed runtime offline; no root privileges or package installation are introduced.
+- Add interactive post-install onboarding for first-time configuration, existing-configuration reuse and a read-only activation preview.
+- Preserve existing configuration by default; replacing it still requires the setup wizard's explicit `REPLACE` confirmation.
+- Require the exact `enable` confirmation before activating the timer. Skipped, cancelled, failed and non-interactive onboarding leaves it disabled.
+
+### Online installation and safety
+
+- Add a separate exact-version online bootstrap that verifies GitHub release metadata, archive size and SHA-256 before safe extraction.
+- Reject unsafe archive paths, links, special files, oversized entries and mismatched project identity/version.
+- Keep the core installer and installed runtime offline; no root privileges, package installation or third-party runtime dependencies are introduced.
 
 ## [0.1.0] - 2026-11-29
 
