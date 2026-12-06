@@ -60,12 +60,7 @@ Use the latest published version that contains the features you want; v0.1.0
 is the currently published release and predates the guided-onboarding changes
 in this work. The online bootstrap installs only the exact release requested;
 the new guided flow will be available through it after a later release is
-published. After reviewing the bootstrap source, the
-download and run can be combined into one command:
-
-```sh
-curl -fsSLo install_online.py https://raw.githubusercontent.com/milan483/scheduled-brightness/main/install_online.py && python3 install_online.py --version 0.1.0
-```
+published.
 
 The bootstrap refuses draft or prerelease
 tags, missing digests, unexpected download hosts, oversized archives and unsafe

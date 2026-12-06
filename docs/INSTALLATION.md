@@ -35,12 +35,7 @@ before extraction, rejects unsafe archive entries, and then runs the included
 installer. It refuses drafts, prereleases, missing digests, unexpected hosts
 and oversized downloads. It does not pipe remote code into a shell. The
 bootstrap itself is executable code and must be obtained from the official
-repository over HTTPS and reviewed. After reviewing it, the download and run
-can be combined:
-
-```sh
-curl -fsSLo install_online.py https://raw.githubusercontent.com/milan483/scheduled-brightness/main/install_online.py && python3 install_online.py --version 0.1.0
-```
+repository over HTTPS and reviewed.
 
 The core installer and runtime controller remain offline. Use a published
 version that includes the features you need; v0.1.0 is the currently published
