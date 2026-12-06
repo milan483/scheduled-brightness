@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 
@@ -54,6 +56,93 @@ class ScriptTests(unittest.TestCase):
         self.assertIsNone(re.search(r"(?m)^\s*curl(?:\s|$)", script))
         self.assertNotIn("systemctl --user enable", script)
         self.assertNotIn("systemctl --user start", script)
+
+    def _run_stubbed_installer(self, *, fail_install=False, arguments=()):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            home = root / "home"
+            home.mkdir()
+            package = root / "scheduled_brightness"
+            package.mkdir()
+            events = root / "events.txt"
+
+            script = (ROOT / "install.sh").read_text(encoding="utf-8")
+            self.assertIn('PYTHON="/usr/bin/python3"', script)
+            script = script.replace(
+                'PYTHON="/usr/bin/python3"',
+                f'PYTHON="{sys.executable}"',
+                1,
+            )
+            (root / "install.sh").write_text(script, encoding="utf-8")
+            (package / "__init__.py").write_text("", encoding="utf-8")
+            (package / "deployment.py").write_text(
+                "import os\n"
+                "import sys\n"
+                "with open(os.environ['EVENTS'], 'a', encoding='utf-8') as stream:\n"
+                "    stream.write('deployment ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+                "if sys.argv[1:] == ['install'] and os.environ.get('FAIL_INSTALL') == '1':\n"
+                "    raise SystemExit(1)\n",
+                encoding="utf-8",
+            )
+            (package / "onboarding.py").write_text(
+                "import os\n"
+                "with open(os.environ['EVENTS'], 'a', encoding='utf-8') as stream:\n"
+                "    stream.write('onboarding\\n')\n",
+                encoding="utf-8",
+            )
+
+            environment = os.environ.copy()
+            environment.update(
+                {
+                    "HOME": str(home),
+                    "EVENTS": str(events),
+                    "FAIL_INSTALL": "1" if fail_install else "0",
+                }
+            )
+            environment.pop("PYTHONPATH", None)
+            result = subprocess.run(
+                ["bash", str(root / "install.sh"), "--yes", *arguments],
+                env=environment,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            recorded = events.read_text(encoding="utf-8").splitlines() if events.exists() else []
+            return result, recorded
+
+    def test_installer_runs_onboarding_after_successful_deployment_even_with_yes(self):
+        result, events = self._run_stubbed_installer()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            events,
+            [
+                "deployment install --dry-run",
+                "deployment install",
+                "onboarding",
+            ],
+        )
+
+    def test_installer_does_not_run_onboarding_when_deployment_fails(self):
+        result, events = self._run_stubbed_installer(fail_install=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(
+            events,
+            [
+                "deployment install --dry-run",
+                "deployment install",
+            ],
+        )
+
+    def test_installer_no_guided_setup_skips_onboarding(self):
+        result, events = self._run_stubbed_installer(arguments=("--no-guided-setup",))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            events,
+            [
+                "deployment install --dry-run",
+                "deployment install",
+            ],
+        )
 
     def test_installed_launcher_uses_isolated_standard_library_mode(self):
         script = (ROOT / "bin" / "scheduled-brightness").read_text(encoding="utf-8")

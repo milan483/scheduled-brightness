@@ -19,6 +19,14 @@ What changed and why?
 
 Commands and results:
 
+## Independent review
+
+- [ ] A reviewer other than the PR author independently reviewed the full implementation range and affected dependencies.
+- Implementation base:
+- Reviewed head:
+- Reviewer/session:
+- Findings and disposition:
+
 ## Security and limitations
 
 - File/configuration/permission impact:

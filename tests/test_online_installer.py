@@ -52,9 +52,33 @@ def make_archive(*, extra_members=(), project_version=VERSION):
             member.size = len(data)
             member.mode = 0o755 if name.endswith("install.sh") else 0o644
             archive.addfile(member, io.BytesIO(data))
-        for member in extra_members:
-            archive.addfile(member, io.BytesIO(b""))
+        for entry in extra_members:
+            if isinstance(entry, tuple):
+                member, content = entry
+            else:
+                member, content = entry, b""
+            archive.addfile(
+                member,
+                io.BytesIO(content) if member.isfile() else None,
+            )
     return buffer.getvalue()
+
+
+def tar_entry(
+    name,
+    content=b"",
+    *,
+    mode=0o644,
+    member_type=tarfile.REGTYPE,
+    linkname=None,
+):
+    member = tarfile.TarInfo(name)
+    member.type = member_type
+    member.mode = mode
+    member.size = len(content)
+    if linkname is not None:
+        member.linkname = linkname
+    return member, content
 
 
 def release_metadata(data: bytes, *, tag=None, draft=False, prerelease=False, digest=True):
@@ -244,6 +268,95 @@ class OnlineInstallerTests(unittest.TestCase):
                     VERSION,
                     Path(temporary),
                 )
+
+    def test_archive_rejects_unsafe_paths_duplicates_links_modes_and_collisions(self):
+        cases = (
+            ("absolute path", [tar_entry("/tmp/outside")], "unsafe path"),
+            ("backslash path", [tar_entry(f"{ROOT}\\outside")], "unsafe path"),
+            ("duplicate path", [tar_entry(f"{ROOT}/install.sh")], "duplicate paths"),
+            (
+                "hard link",
+                [
+                    tar_entry(
+                        f"{ROOT}/hard-link",
+                        member_type=tarfile.LNKTYPE,
+                        linkname=f"{ROOT}/install.sh",
+                    )
+                ],
+                "link or special file",
+            ),
+            (
+                "fifo",
+                [tar_entry(f"{ROOT}/fifo", member_type=tarfile.FIFOTYPE)],
+                "link or special file",
+            ),
+            ("setuid mode", [tar_entry(f"{ROOT}/setuid", mode=0o4755)], "unsafe file mode"),
+            ("setgid mode", [tar_entry(f"{ROOT}/setgid", mode=0o2755)], "unsafe file mode"),
+            (
+                "file parent collision",
+                [
+                    tar_entry(f"{ROOT}/blocked"),
+                    tar_entry(f"{ROOT}/blocked/child"),
+                ],
+                "file used as a parent directory",
+            ),
+        )
+        for label, members, expected_error in cases:
+            with self.subTest(case=label), TemporaryDirectory() as temporary:
+                destination = Path(temporary) / "extracted"
+                with self.assertRaisesRegex(install_online.BootstrapError, expected_error):
+                    install_online._safe_extract_archive(
+                        make_archive(extra_members=members),
+                        VERSION,
+                        destination,
+                    )
+                self.assertFalse(destination.exists())
+
+    def test_archive_rejects_excessive_member_count_before_extraction(self):
+        members = [
+            tar_entry(f"{ROOT}/many/{index}", member_type=tarfile.DIRTYPE)
+            for index in range(install_online.MAX_MEMBERS - 2)
+        ]
+        with TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "extracted"
+            with self.assertRaisesRegex(install_online.BootstrapError, "too many entries"):
+                install_online._safe_extract_archive(
+                    make_archive(extra_members=members),
+                    VERSION,
+                    destination,
+                )
+            self.assertFalse(destination.exists())
+
+    def test_archive_rejects_oversized_individual_file_before_extraction(self):
+        member = tar_entry(
+            f"{ROOT}/oversized.bin",
+            b"x" * (install_online.MAX_MEMBER_BYTES + 1),
+        )
+        with TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "extracted"
+            with self.assertRaisesRegex(install_online.BootstrapError, "oversized file"):
+                install_online._safe_extract_archive(
+                    make_archive(extra_members=[member]),
+                    VERSION,
+                    destination,
+                )
+            self.assertFalse(destination.exists())
+
+    def test_archive_rejects_total_unpacked_size_before_extraction(self):
+        members = [
+            tar_entry(f"{ROOT}/payload-{index}.bin", b"x" * install_online.MAX_MEMBER_BYTES)
+            for index in range(4)
+        ]
+        members.append(tar_entry(f"{ROOT}/payload-extra.bin", b"x"))
+        with TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "extracted"
+            with self.assertRaisesRegex(install_online.BootstrapError, "expands beyond"):
+                install_online._safe_extract_archive(
+                    make_archive(extra_members=members),
+                    VERSION,
+                    destination,
+                )
+            self.assertFalse(destination.exists())
 
     def test_main_verifies_then_runs_only_the_requested_release_installer(self):
         data = make_archive()
