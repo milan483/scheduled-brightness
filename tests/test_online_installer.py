@@ -10,6 +10,7 @@ import tarfile
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 import install_online
 
@@ -101,12 +102,29 @@ def release_metadata(data: bytes, *, tag=None, draft=False, prerelease=False, di
     }
 
 
+def rate_limit_error(
+    url,
+    *,
+    code=403,
+    headers=None,
+    message=b"API rate limit exceeded",
+):
+    return HTTPError(
+        url,
+        code,
+        "Forbidden",
+        {} if headers is None else headers,
+        io.BytesIO(message),
+    )
+
+
 class OnlineInstallerTests(unittest.TestCase):
     def _opener(self, metadata, archive):
         responses = [
             FakeResponse(
                 json.dumps(metadata).encode(),
-                f"https://api.github.com/repos/milan483/scheduled-brightness/releases/tags/v{VERSION}",
+                "https://api.github.com/repos/milan483/scheduled-brightness/"
+                f"releases/tags/v{VERSION}",
             ),
             FakeResponse(
                 archive,
@@ -120,6 +138,256 @@ class OnlineInstallerTests(unittest.TestCase):
             return responses.pop(0)
 
         return open_request, requested
+
+    def _rate_limit_fallback_opener(
+        self,
+        archive,
+        *,
+        latest_tag=VERSION,
+        checksum_data=None,
+        downloaded_archive=None,
+    ):
+        archive_name = f"scheduled-brightness-{VERSION}.tar.gz"
+        digest = hashlib.sha256(archive).hexdigest()
+        if checksum_data is None:
+            checksum_data = f"{digest}  {archive_name}\n".encode("ascii")
+        if downloaded_archive is None:
+            downloaded_archive = archive
+        requested = []
+
+        def open_request(request, *, timeout):
+            url = request.full_url
+            requested.append(url)
+            if url.startswith("https://api.github.com/"):
+                raise rate_limit_error(
+                    url,
+                    headers={"X-RateLimit-Remaining": "0"},
+                )
+            if url == (
+                "https://github.com/milan483/scheduled-brightness/releases/latest"
+            ):
+                return FakeResponse(
+                    b"<html>latest stable release</html>",
+                    f"https://github.com/milan483/scheduled-brightness/releases/tag/v{latest_tag}",
+                )
+            if url.endswith(".tar.gz.sha256"):
+                return FakeResponse(
+                    checksum_data,
+                    "https://release-assets.githubusercontent.com/sidecar",
+                )
+            if url.endswith(".tar.gz"):
+                return FakeResponse(
+                    downloaded_archive,
+                    "https://release-assets.githubusercontent.com/archive",
+                )
+            self.fail(f"unexpected request: {url}")
+
+        return open_request, requested
+
+    def test_api_rate_limit_responses_are_classified(self):
+        url = f"https://api.github.com/repos/milan483/scheduled-brightness/releases/tags/v{VERSION}"
+        cases = (
+            (403, {"X-RateLimit-Remaining": "0"}, b"rate limited"),
+            (403, {"Retry-After": "60"}, b"request forbidden"),
+            (403, {}, b"You have exceeded a secondary rate limit"),
+            (429, {}, b"too many requests"),
+        )
+        for code, headers, message in cases:
+            with self.subTest(code=code, headers=headers, message=message):
+                def opener(*_args, **_kwargs):
+                    raise rate_limit_error(
+                        url,
+                        code=code,
+                        headers=headers,
+                        message=message,
+                    )
+
+                with self.assertRaises(install_online.GitHubRateLimitError):
+                    install_online._read_https_response(
+                        url,
+                        opener=opener,
+                        maximum=install_online.MAX_METADATA_BYTES,
+                        allowed_hosts=install_online.API_HOSTS,
+                    )
+
+    def test_rate_limit_fallback_verifies_latest_stable_sidecar_and_installs(self):
+        archive = make_archive()
+        opener, requested = self._rate_limit_fallback_opener(archive)
+        calls = []
+
+        def runner(command, *, cwd, check):
+            calls.append((command, Path(cwd), check))
+            self.assertTrue((Path(cwd) / "install.sh").is_file())
+            return subprocess.CompletedProcess(command, 0)
+
+        output = io.StringIO()
+        with patch("install_online.os.geteuid", return_value=1000):
+            result = install_online.main(
+                ["--version", VERSION, "--yes", "--no-guided-setup"],
+                opener=opener,
+                runner=runner,
+                output=output,
+                error=io.StringIO(),
+            )
+
+        self.assertEqual(result, 0)
+        self.assertIn("Latest stable release confirmed", output.getvalue())
+        self.assertEqual(len(requested), 4)
+        self.assertIn("/releases/latest", requested[1])
+        self.assertTrue(requested[2].endswith(".tar.gz.sha256"))
+        self.assertTrue(requested[3].endswith(".tar.gz"))
+        self.assertEqual(len(calls), 1)
+        command, cwd, check = calls[0]
+        self.assertEqual(command[0:2], ["/bin/bash", str(cwd / "install.sh")])
+        self.assertEqual(command[2:], ["--yes", "--no-guided-setup"])
+        self.assertFalse(check)
+
+    def test_rate_limit_fallback_refuses_a_release_that_is_not_latest_stable(self):
+        archive = make_archive()
+        opener, requested = self._rate_limit_fallback_opener(archive, latest_tag="9.8.8")
+        calls = []
+        errors = io.StringIO()
+
+        with patch("install_online.os.geteuid", return_value=1000):
+            result = install_online.main(
+                ["--version", VERSION],
+                opener=opener,
+                runner=lambda *args, **kwargs: calls.append(args),
+                output=io.StringIO(),
+                error=errors,
+            )
+
+        self.assertEqual(result, 1)
+        self.assertEqual(len(requested), 2)
+        self.assertEqual(calls, [])
+        self.assertIn("not confirmed as GitHub's latest stable release", errors.getvalue())
+
+    def test_rate_limit_fallback_rejects_a_malformed_checksum_sidecar(self):
+        archive = make_archive()
+        opener, requested = self._rate_limit_fallback_opener(
+            archive,
+            checksum_data=b"not-a-valid-checksum\n",
+        )
+        calls = []
+        errors = io.StringIO()
+
+        with patch("install_online.os.geteuid", return_value=1000):
+            result = install_online.main(
+                ["--version", VERSION],
+                opener=opener,
+                runner=lambda *args, **kwargs: calls.append(args),
+                output=io.StringIO(),
+                error=errors,
+            )
+
+        self.assertEqual(result, 1)
+        self.assertEqual(len(requested), 3)
+        self.assertEqual(calls, [])
+        self.assertIn("checksum sidecar has an invalid format", errors.getvalue())
+
+    def test_rate_limit_fallback_rejects_a_checksum_for_a_different_filename(self):
+        archive = make_archive()
+        wrong_sidecar = (
+            f"{hashlib.sha256(archive).hexdigest()}  different-archive.tar.gz\n"
+        ).encode("ascii")
+        opener, requested = self._rate_limit_fallback_opener(
+            archive,
+            checksum_data=wrong_sidecar,
+        )
+        calls = []
+        errors = io.StringIO()
+
+        with patch("install_online.os.geteuid", return_value=1000):
+            result = install_online.main(
+                ["--version", VERSION],
+                opener=opener,
+                runner=lambda *args, **kwargs: calls.append(args),
+                output=io.StringIO(),
+                error=errors,
+            )
+
+        self.assertEqual(result, 1)
+        self.assertEqual(len(requested), 3)
+        self.assertEqual(calls, [])
+        self.assertIn("checksum sidecar has an invalid format", errors.getvalue())
+
+    def test_rate_limit_fallback_rejects_an_unexpected_latest_redirect_host(self):
+        requested = []
+        calls = []
+        errors = io.StringIO()
+
+        def opener(request, *, timeout):
+            requested.append(request.full_url)
+            if request.full_url.startswith("https://api.github.com/"):
+                raise rate_limit_error(
+                    request.full_url,
+                    headers={"X-RateLimit-Remaining": "0"},
+                )
+            return FakeResponse(
+                b"<html>unexpected host</html>",
+                "https://unexpected.example/releases/tag/v" + VERSION,
+            )
+
+        with patch("install_online.os.geteuid", return_value=1000):
+            result = install_online.main(
+                ["--version", VERSION],
+                opener=opener,
+                runner=lambda *args, **kwargs: calls.append(args),
+                output=io.StringIO(),
+                error=errors,
+            )
+
+        self.assertEqual(result, 1)
+        self.assertEqual(len(requested), 2)
+        self.assertEqual(calls, [])
+        self.assertIn("unexpected host", errors.getvalue())
+
+    def test_rate_limit_fallback_rejects_an_archive_that_does_not_match_its_sidecar(self):
+        archive = make_archive()
+        opener, requested = self._rate_limit_fallback_opener(
+            archive,
+            downloaded_archive=archive + b"tampered",
+        )
+        calls = []
+        errors = io.StringIO()
+
+        with patch("install_online.os.geteuid", return_value=1000):
+            result = install_online.main(
+                ["--version", VERSION],
+                opener=opener,
+                runner=lambda *args, **kwargs: calls.append(args),
+                output=io.StringIO(),
+                error=errors,
+            )
+
+        self.assertEqual(result, 1)
+        self.assertEqual(len(requested), 4)
+        self.assertEqual(calls, [])
+        self.assertIn("does not match its release sidecar", errors.getvalue())
+
+    def test_ordinary_api_forbidden_response_does_not_trigger_rate_limit_fallback(self):
+        requested = []
+        errors = io.StringIO()
+
+        def opener(request, *, timeout):
+            requested.append(request.full_url)
+            raise rate_limit_error(
+                request.full_url,
+                headers={"X-RateLimit-Remaining": "59"},
+                message=b'{"message":"Resource not accessible by integration"}',
+            )
+
+        with patch("install_online.os.geteuid", return_value=1000):
+            result = install_online.main(
+                ["--version", VERSION],
+                opener=opener,
+                output=io.StringIO(),
+                error=errors,
+            )
+
+        self.assertEqual(result, 1)
+        self.assertEqual(len(requested), 1)
+        self.assertIn("HTTP Error 403", errors.getvalue())
 
     def test_release_asset_is_exact_version_and_digest_pinned(self):
         data = make_archive()

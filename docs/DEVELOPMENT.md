@@ -130,6 +130,16 @@ git tag -v vX.Y.Z
 Do not move or delete a published `v*` tag. Repository rules protect matching
 release tags against updates and deletion. Build release archives from the
 exact tagged commit and publish the SHA-256 digest with the release assets.
+Also publish a `.sha256` sidecar beside the archive:
+
+```sh
+archive="scheduled-brightness-X.Y.Z.tar.gz"
+sha256sum "$archive" > "$archive.sha256"
+sha256sum --check "$archive.sha256"
+```
+
+Verify the sidecar before upload. The API-rate-limit fallback depends on this
+exact filename-and-digest format.
 
 The existing v0.2.0 tag predates this signing procedure and remains unchanged.
 Apply signed-tag requirements to subsequent releases.

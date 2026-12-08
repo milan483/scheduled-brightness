@@ -4,6 +4,14 @@ Notable user-visible changes are recorded here.
 
 ## [Unreleased]
 
+### Installation reliability and guidance
+
+- Detect GitHub API rate limits and use the exact release checksum sidecar only
+  when GitHub confirms the requested tag is the latest stable release; fail
+  closed for older tags without API metadata.
+- Document manual configuration edits, transition timing, checksum-sidecar
+  installation and parent-ownership troubleshooting.
+
 ## [0.2.0] - 2026-12-06
 
 ### Installation and onboarding
