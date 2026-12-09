@@ -67,10 +67,13 @@ Verify the archive before extracting it, then run the installer from the
 extracted directory:
 
 ```sh
-sha256sum --check scheduled-brightness-0.2.0.tar.gz.sha256
-tar -xzf scheduled-brightness-0.2.0.tar.gz
-cd scheduled-brightness-0.2.0
-./install.sh
+(
+    set -eu
+    sha256sum --check scheduled-brightness-0.2.0.tar.gz.sha256
+    tar -xzf scheduled-brightness-0.2.0.tar.gz
+    cd scheduled-brightness-0.2.0
+    ./install.sh
+)
 ```
 
 Do not run the installer as root. It checks the interpreter and current user,
@@ -355,15 +358,18 @@ marked **Pre-release**. Then download and verify its archive and sidecar.
 Replace `0.2.0` below with the exact version you confirmed:
 
 ```sh
-version=0.2.0
-archive="scheduled-brightness-${version}.tar.gz"
-base="https://github.com/milan483/scheduled-brightness/releases/download"
-curl -fL -o "$archive" "$base/v${version}/$archive"
-curl -fL -o "$archive.sha256" "$base/v${version}/$archive.sha256"
-sha256sum --check "$archive.sha256"
-tar -xzf "$archive"
-cd "scheduled-brightness-${version}"
-./install.sh
+(
+    set -eu
+    version=0.2.0
+    archive="scheduled-brightness-${version}.tar.gz"
+    base="https://github.com/milan483/scheduled-brightness/releases/download"
+    curl -fL -o "$archive" "$base/v${version}/$archive"
+    curl -fL -o "$archive.sha256" "$base/v${version}/$archive.sha256"
+    sha256sum --check "$archive.sha256"
+    tar -xzf "$archive"
+    cd "scheduled-brightness-${version}"
+    ./install.sh
+)
 ```
 
 The checksum sidecar verifies the archive against the digest published with

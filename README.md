@@ -95,10 +95,13 @@ Alternatively, download the v0.2.0 source archive and its SHA-256 sidecar from
 Verify the archive before extracting it:
 
 ```sh
-sha256sum --check scheduled-brightness-0.2.0.tar.gz.sha256
-tar -xzf scheduled-brightness-0.2.0.tar.gz
-cd scheduled-brightness-0.2.0
-./install.sh
+(
+    set -eu
+    sha256sum --check scheduled-brightness-0.2.0.tar.gz.sha256
+    tar -xzf scheduled-brightness-0.2.0.tar.gz
+    cd scheduled-brightness-0.2.0
+    ./install.sh
+)
 ```
 
 The installer previews the files it will manage and asks for confirmation.
