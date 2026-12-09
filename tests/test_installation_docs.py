@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -93,6 +94,34 @@ class InstallationDocumentationTests(unittest.TestCase):
                 self.assertEqual(valid.returncode, 0, valid.stderr)
                 self.assertTrue(tar_ran)
                 self.assertTrue(installer_ran)
+
+
+    def test_rate_limit_fallback_downloads_restrict_redirects_to_https(self):
+        installation_guide = (ROOT / "docs" / "INSTALLATION.md").read_text(
+            encoding="utf-8"
+        )
+        section_start = installation_guide.index("### GitHub API rate limits\\n")
+        section_end = installation_guide.find("\\n### ", section_start + 1)
+        section = installation_guide[
+            section_start : section_end if section_end != -1 else None
+        ]
+        commands = [
+            shlex.split(line.strip())
+            for line in section.splitlines()
+            if line.strip().startswith("curl ")
+        ]
+
+        self.assertEqual(
+            len(commands),
+            2,
+            "the rate-limit fallback should download the archive and sidecar",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                self.assertIn("--proto-redir", command)
+                option_index = command.index("--proto-redir")
+                self.assertEqual(command[option_index + 1], "=https")
+
 
 
 if __name__ == "__main__":

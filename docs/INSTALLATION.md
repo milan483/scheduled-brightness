@@ -363,8 +363,8 @@ Replace `0.2.0` below with the exact version you confirmed:
     version=0.2.0
     archive="scheduled-brightness-${version}.tar.gz"
     base="https://github.com/milan483/scheduled-brightness/releases/download"
-    curl -fL -o "$archive" "$base/v${version}/$archive"
-    curl -fL -o "$archive.sha256" "$base/v${version}/$archive.sha256"
+    curl --proto-redir '=https' -fL -o "$archive" "$base/v${version}/$archive"
+    curl --proto-redir '=https' -fL -o "$archive.sha256" "$base/v${version}/$archive.sha256"
     sha256sum --check "$archive.sha256"
     tar -xzf "$archive"
     cd "scheduled-brightness-${version}"
