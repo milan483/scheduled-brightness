@@ -95,7 +95,6 @@ class InstallationDocumentationTests(unittest.TestCase):
                 self.assertTrue(tar_ran)
                 self.assertTrue(installer_ran)
 
-
     def test_rate_limit_fallback_downloads_restrict_redirects_to_https(self):
         lines = (ROOT / "docs" / "INSTALLATION.md").read_text(
             encoding="utf-8"
@@ -125,6 +124,7 @@ class InstallationDocumentationTests(unittest.TestCase):
                 self.assertIn("--proto-redir", command)
                 option_index = command.index("--proto-redir")
                 self.assertEqual(command[option_index + 1], "=https")
+
 
 if __name__ == "__main__":
     unittest.main()
