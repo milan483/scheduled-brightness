@@ -10,7 +10,11 @@ The installed runtime deliberately has no custom resident daemon, GUI, network
 access, ambient-light sensor, software dimming, Night Light control, direct
 DDC/CI writes or third-party Python runtime dependency. The optional
 `install_online.py` bootstrap is separate from the runtime and accesses only
-GitHub release metadata and the exact requested release archive.
+GitHub release metadata or the latest-stable redirect, plus the exact requested
+release archive and checksum sidecar. If the API is rate-limited, the updated
+bootstrap code can use the redirect and sidecar only when GitHub confirms the
+requested tag is the latest stable release. Older tags fail closed without API
+metadata because their prerelease status cannot be independently established.
 
 ## Configuration and scheduling
 

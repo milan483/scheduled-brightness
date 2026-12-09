@@ -35,7 +35,8 @@ short-lived controller, which exits after each evaluation.
 - Git to use the clone instructions, or a browser and `tar` to use the
   downloadable source archive.
 - `sha256sum` to verify the optional downloaded archive and checksum sidecar.
-- `curl` only if you choose to download the optional online bootstrap script.
+- `curl` for the optional online bootstrap or manual release-archive
+  download.
 - A display that exposes brightness through the PowerDevil ScreenBrightness
   D-Bus interface.
 
@@ -68,10 +69,18 @@ requested; it does not resolve a moving latest tag.
 
 The bootstrap refuses draft or prerelease
 tags, missing digests, unexpected download hosts, oversized archives and unsafe
-tar entries. It does not pipe downloaded code into a shell. The bootstrap
-script itself is executable code, so obtain it from the official repository
-over HTTPS and review it before running it. Network access is limited to this
-opt-in installation step; the installed controller remains offline.
+tar entries. It does not pipe downloaded code into a shell. The v0.2.0
+bootstrap predates the API-rate-limit fallback; if its metadata request is
+rate-limited, use the verified archive and checksum-sidecar procedure in
+[installation troubleshooting](docs/INSTALLATION.md#github-api-rate-limits).
+The updated bootstrap code adds a fallback only when GitHub confirms that the
+requested version is the latest stable release; it fails closed for older
+versions when API metadata is unavailable.
+
+The bootstrap script itself is executable code, so obtain it from the official
+repository over HTTPS and review it before running it. Network access is
+limited to this opt-in installation step; the installed controller remains
+offline.
 
 For an offline installation, clone the versioned v0.2.0 release tag:
 
@@ -86,10 +95,13 @@ Alternatively, download the v0.2.0 source archive and its SHA-256 sidecar from
 Verify the archive before extracting it:
 
 ```sh
-sha256sum --check scheduled-brightness-0.2.0.tar.gz.sha256
-tar -xzf scheduled-brightness-0.2.0.tar.gz
-cd scheduled-brightness-0.2.0
-./install.sh
+(
+    set -eu
+    sha256sum --check scheduled-brightness-0.2.0.tar.gz.sha256
+    tar -xzf scheduled-brightness-0.2.0.tar.gz
+    cd scheduled-brightness-0.2.0
+    ./install.sh
+)
 ```
 
 The installer previews the files it will manage and asks for confirmation.
@@ -176,6 +188,12 @@ A generic example is available in
 [`config.example.toml`](config.example.toml). Replace the display label with
 the exact label reported by PowerDevil. The installer does not copy this
 example or modify an existing configuration.
+
+For a manual edit, open the existing file with
+`micro ~/.config/scheduled-brightness/config.toml` (or the corresponding
+`$XDG_CONFIG_HOME` path if you use an absolute override). The
+[installation guide](docs/INSTALLATION.md#edit-the-configuration-manually)
+explains the schedule fields, validation commands and when changes take effect.
 
 ## Resource use
 

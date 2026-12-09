@@ -10,7 +10,7 @@
 - Bash to run `install.sh`.
 - Git to clone the repository, or `tar` to extract the release archive.
 - `sha256sum` to verify the optional release archive checksum sidecar.
-- `curl` only to download the optional online bootstrap script.
+- `curl` for the optional online bootstrap or manual release-archive download.
 
 No root privileges, package manager or third-party Python dependency is
 required. The installer does not install missing software.
@@ -67,10 +67,13 @@ Verify the archive before extracting it, then run the installer from the
 extracted directory:
 
 ```sh
-sha256sum --check scheduled-brightness-0.2.0.tar.gz.sha256
-tar -xzf scheduled-brightness-0.2.0.tar.gz
-cd scheduled-brightness-0.2.0
-./install.sh
+(
+    set -eu
+    sha256sum --check scheduled-brightness-0.2.0.tar.gz.sha256
+    tar -xzf scheduled-brightness-0.2.0.tar.gz
+    cd scheduled-brightness-0.2.0
+    ./install.sh
+)
 ```
 
 Do not run the installer as root. It checks the interpreter and current user,
@@ -148,6 +151,44 @@ existing configuration during installation, upgrade and uninstallation.
 A generic manual example is available at
 [`config.example.toml`](../config.example.toml). If editing it manually,
 replace the display label with the exact value reported by PowerDevil.
+
+### Edit the configuration manually
+
+The existing configuration can be edited without rerunning setup or
+reinstalling the application. With the default configuration location, open it
+as your desktop user:
+
+```sh
+micro ~/.config/scheduled-brightness/config.toml
+```
+
+If you set an absolute `XDG_CONFIG_HOME`, edit
+`$XDG_CONFIG_HOME/scheduled-brightness/config.toml` instead.
+
+Find the existing `[schedule]` table and change only the setting you need.
+For example, to begin the evening transition at 16:30:
+
+```toml
+evening_start = "16:30"
+```
+
+Do not add a second `[schedule]` table. Times must remain quoted 24-hour
+`HH:MM` values. The transition begins at `evening_start` and reaches the
+night target after `transition_minutes`; a 30-minute transition starting at
+16:30 completes at 17:00.
+
+Save in micro with `Ctrl+S`, then exit with `Ctrl+Q`. Validate the file and
+inspect the current target:
+
+```sh
+~/.local/bin/scheduled-brightness doctor
+~/.local/bin/scheduled-brightness preview
+```
+
+`doctor` checks configuration validity. `preview` calculates the target for
+the current local time and does not call the brightness setter. The timer
+reloads configuration on each one-minute evaluation, so an edit is picked up
+on the next evaluation. No service restart or reinstallation is required.
 
 ## Preview and diagnostics
 
@@ -297,6 +338,58 @@ Common causes of a failed preview include:
   exactly one display.
 - The user manager cannot resolve the installed unit files.
 - The configuration contains invalid values.
+
+### GitHub API rate limits
+
+The v0.2.0 online bootstrap requires GitHub release API metadata. If GitHub
+rate-limits that request, the v0.2.0 bootstrap stops; use the manual
+checksum-sidecar procedure below. The updated bootstrap code adds an
+API-independent fallback, but only when GitHub's `releases/latest` endpoint
+resolves to the exact requested tag. That endpoint identifies the latest
+published stable release. The fallback then verifies the exact archive
+against its release SHA-256 sidecar before extraction. It deliberately
+refuses older tags when the API is unavailable because their prerelease status
+cannot be established through that fallback.
+
+For a rate-limited older release, or when using the v0.2.0 bootstrap, open
+the [GitHub Releases page](https://github.com/milan483/scheduled-brightness/releases),
+select the requested tag, and confirm that the release is published and is not
+marked **Pre-release**. Then download and verify its archive and sidecar.
+Replace `0.2.0` below with the exact version you confirmed:
+
+```sh
+(
+    set -eu
+    version=0.2.0
+    archive="scheduled-brightness-${version}.tar.gz"
+    base="https://github.com/milan483/scheduled-brightness/releases/download"
+    curl --proto-redir '=https' -fL -o "$archive" "$base/v${version}/$archive"
+    curl --proto-redir '=https' -fL -o "$archive.sha256" "$base/v${version}/$archive.sha256"
+    sha256sum --check "$archive.sha256"
+    tar -xzf "$archive"
+    cd "scheduled-brightness-${version}"
+    ./install.sh
+)
+```
+
+The checksum sidecar verifies the archive against the digest published with
+that release over HTTPS; it is not a detached cryptographic signature.
+
+### Untrusted parent ownership
+
+The installer checks every parent directory in the installation paths. Parent
+directories must be owned by root or by the current user and must not have
+unsafe write permissions. A container or user namespace can expose a
+system-owned directory under an unmapped owner such as `nobody`, causing the
+check to fail even when the normal desktop session sees the expected owner.
+
+Run the installer from a terminal inside your normal logged-in desktop
+session, not from a container or remote namespace. If the same error occurs
+there, inspect the ownership and permissions of the exact path components
+before proceeding. On Linux, `namei -l "$HOME/.local/bin"` shows the owner
+and mode of each component in the default installation path. Do not run the
+installer as root, change ownership or permissions on system directories such
+as `/home` as a workaround, or weaken the installer's checks.
 
 Do not work around installer refusals by deleting files manually. A modified
 managed file or unexpected unit path should be inspected before attempting an

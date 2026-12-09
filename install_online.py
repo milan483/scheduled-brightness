@@ -30,6 +30,7 @@ from urllib.request import Request, urlopen
 REPOSITORY = "milan483/scheduled-brightness"
 API_ROOT = f"https://api.github.com/repos/{REPOSITORY}"
 MAX_METADATA_BYTES = 1024 * 1024
+MAX_CHECKSUM_BYTES = 256
 MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
 MAX_UNPACKED_BYTES = 16 * 1024 * 1024
 MAX_MEMBER_BYTES = 4 * 1024 * 1024
@@ -38,6 +39,7 @@ MAX_TAR_BYTES = MAX_UNPACKED_BYTES + MAX_MEMBERS * 1024 + 1024 * 1024
 HTTP_TIMEOUT_SECONDS = 20
 VERSION_PATTERN = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?\Z")
 API_HOSTS = frozenset({"api.github.com"})
+RELEASE_HOSTS = frozenset({"github.com"})
 ASSET_HOSTS = frozenset(
     {
         "github.com",
@@ -52,13 +54,17 @@ class BootstrapError(RuntimeError):
     """The requested release cannot be downloaded or safely installed."""
 
 
+class GitHubRateLimitError(BootstrapError):
+    """GitHub's API rate limit blocked release metadata retrieval."""
+
+
 def _read_https_response(
     url: str,
     *,
     opener: Opener,
     maximum: int,
     allowed_hosts: frozenset[str],
-) -> bytes:
+) -> tuple[bytes, str]:
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname not in allowed_hosts:
         raise BootstrapError("refusing a non-HTTPS or unexpected download host")
@@ -71,8 +77,32 @@ def _read_https_response(
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
-    with opener(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
-        final_url = urlparse(response.geturl())
+    try:
+        response = opener(request, timeout=HTTP_TIMEOUT_SECONDS)
+    except HTTPError as exc:
+        try:
+            body = exc.read(MAX_METADATA_BYTES + 1) if parsed.hostname in API_HOSTS else b""
+            headers = exc.headers or {}
+            remaining = headers.get("X-RateLimit-Remaining")
+            retry_after = headers.get("Retry-After")
+            message = body.decode("utf-8", "replace").lower()
+            rate_limited = exc.code == 429 or (
+                exc.code == 403
+                and (
+                    remaining == "0"
+                    or retry_after is not None
+                    or "rate limit" in message
+                )
+            )
+            if parsed.hostname in API_HOSTS and rate_limited:
+                raise GitHubRateLimitError("GitHub API rate limit reached") from exc
+        finally:
+            exc.close()
+        raise
+
+    with response:
+        final_url_text = response.geturl()
+        final_url = urlparse(final_url_text)
         if final_url.scheme != "https" or final_url.hostname not in allowed_hosts:
             raise BootstrapError("GitHub redirected to an unexpected host")
         headers = getattr(response, "headers", {})
@@ -87,7 +117,7 @@ def _read_https_response(
         data = response.read(maximum + 1)
     if len(data) > maximum:
         raise BootstrapError("download exceeds the configured size limit")
-    return data
+    return data, final_url_text
 
 
 def _release_asset(version: str, *, opener: Opener) -> tuple[str, str, int]:
@@ -96,7 +126,7 @@ def _release_asset(version: str, *, opener: Opener) -> tuple[str, str, int]:
 
     tag = f"v{version}"
     metadata_url = f"{API_ROOT}/releases/tags/{tag}"
-    raw = _read_https_response(
+    raw, _ = _read_https_response(
         metadata_url,
         opener=opener,
         maximum=MAX_METADATA_BYTES,
@@ -147,7 +177,7 @@ def _download_verified_archive(
     *,
     opener: Opener,
 ) -> bytes:
-    data = _read_https_response(
+    data, _ = _read_https_response(
         url,
         opener=opener,
         maximum=MAX_ARCHIVE_BYTES,
@@ -159,6 +189,78 @@ def _download_verified_archive(
     if not hmac.compare_digest(actual, digest):
         raise BootstrapError("downloaded archive SHA-256 does not match GitHub release metadata")
     return data
+
+
+def _download_latest_stable_archive(version: str, *, opener: Opener) -> bytes:
+    """Use GitHub's latest-stable redirect and release checksum sidecar.
+
+    GitHub defines the latest release as a published full release, excluding
+    drafts and prereleases. This fallback is deliberately limited to that
+    release; it cannot establish the prerelease status of an older tag.
+    """
+    if not isinstance(version, str) or VERSION_PATTERN.fullmatch(version) is None:
+        raise BootstrapError("version must be an exact numeric release such as 0.2.0")
+
+    tag = f"v{version}"
+    latest_url = f"https://github.com/{REPOSITORY}/releases/latest"
+    _, final_url_text = _read_https_response(
+        latest_url,
+        opener=opener,
+        maximum=MAX_METADATA_BYTES,
+        allowed_hosts=RELEASE_HOSTS,
+    )
+    final_url = urlparse(final_url_text)
+    expected_path = f"/{REPOSITORY}/releases/tag/{tag}"
+    if (
+        final_url.path != expected_path
+        or final_url.params
+        or final_url.query
+        or final_url.fragment
+    ):
+        raise BootstrapError(
+            "the requested release is not confirmed as GitHub's latest stable release; "
+            "refusing checksum-sidecar fallback because its release eligibility cannot "
+            "be verified without API metadata. For an older version, confirm that its "
+            "release is published and not marked Pre-release, then verify its archive "
+            "manually with the release's .sha256 sidecar"
+        )
+
+    archive_name = f"scheduled-brightness-{version}.tar.gz"
+    checksum_url = (
+        f"https://github.com/{REPOSITORY}/releases/download/{tag}/{archive_name}.sha256"
+    )
+    checksum_data, _ = _read_https_response(
+        checksum_url,
+        opener=opener,
+        maximum=MAX_CHECKSUM_BYTES,
+        allowed_hosts=ASSET_HOSTS,
+    )
+    try:
+        checksum_text = checksum_data.decode("ascii")
+    except UnicodeDecodeError as exc:
+        raise BootstrapError("release checksum sidecar is not valid ASCII") from exc
+    match = re.fullmatch(
+        rf"([0-9a-f]{{64}})  {re.escape(archive_name)}\n",
+        checksum_text,
+    )
+    if match is None:
+        raise BootstrapError("release checksum sidecar has an invalid format or filename")
+
+    archive_url = (
+        f"https://github.com/{REPOSITORY}/releases/download/{tag}/{archive_name}"
+    )
+    archive, _ = _read_https_response(
+        archive_url,
+        opener=opener,
+        maximum=MAX_ARCHIVE_BYTES,
+        allowed_hosts=ASSET_HOSTS,
+    )
+    if not archive:
+        raise BootstrapError("release archive is empty")
+    actual = hashlib.sha256(archive).hexdigest()
+    if not hmac.compare_digest(actual, match.group(1)):
+        raise BootstrapError("downloaded archive SHA-256 does not match its release sidecar")
+    return archive
 
 
 def _safe_extract_archive(data: bytes, version: str, destination: Path) -> Path:
@@ -330,9 +432,23 @@ def main(
     try:
         tag = f"v{args.version}"
         print(f"Resolving the exact Scheduled Brightness release {tag}...", file=stream)
-        url, digest, size = _release_asset(args.version, opener=opener)
-        archive = _download_verified_archive(url, digest, size, opener=opener)
-        print("Release archive SHA-256 verified.", file=stream)
+        try:
+            url, digest, size = _release_asset(args.version, opener=opener)
+            archive = _download_verified_archive(url, digest, size, opener=opener)
+            print("Release archive SHA-256 verified.", file=stream)
+        except GitHubRateLimitError:
+            print(
+                "GitHub API rate limit reached; checking the latest-stable release "
+                "and its SHA-256 sidecar.",
+                file=stream,
+            )
+            archive = _download_latest_stable_archive(args.version, opener=opener)
+            print(
+                "Latest stable release confirmed; archive SHA-256 verified against "
+                "its release sidecar.",
+                file=stream,
+            )
+
         with tempfile.TemporaryDirectory(prefix="scheduled-brightness-") as temporary:
             source_root = _safe_extract_archive(archive, args.version, Path(temporary))
             if args.no_guided_setup:
