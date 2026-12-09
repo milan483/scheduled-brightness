@@ -97,17 +97,21 @@ class InstallationDocumentationTests(unittest.TestCase):
 
 
     def test_rate_limit_fallback_downloads_restrict_redirects_to_https(self):
-        installation_guide = (ROOT / "docs" / "INSTALLATION.md").read_text(
+        lines = (ROOT / "docs" / "INSTALLATION.md").read_text(
             encoding="utf-8"
+        ).splitlines()
+        section_start = lines.index("### GitHub API rate limits")
+        section_end = next(
+            (
+                index
+                for index in range(section_start + 1, len(lines))
+                if lines[index].startswith("### ")
+            ),
+            len(lines),
         )
-        section_start = installation_guide.index("### GitHub API rate limits\\n")
-        section_end = installation_guide.find("\\n### ", section_start + 1)
-        section = installation_guide[
-            section_start : section_end if section_end != -1 else None
-        ]
         commands = [
             shlex.split(line.strip())
-            for line in section.splitlines()
+            for line in lines[section_start + 1 : section_end]
             if line.strip().startswith("curl ")
         ]
 
@@ -121,8 +125,6 @@ class InstallationDocumentationTests(unittest.TestCase):
                 self.assertIn("--proto-redir", command)
                 option_index = command.index("--proto-redir")
                 self.assertEqual(command[option_index + 1], "=https")
-
-
 
 if __name__ == "__main__":
     unittest.main()
