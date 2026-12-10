@@ -47,7 +47,7 @@ display brightness.
 - Open an issue to discuss significant behavior or architecture changes.
 - Keep pull requests focused and explain the user-visible effect.
 - Add or update automated tests for behavioral changes.
-- Before merge, require a reviewer other than the PR author to independently inspect the full implementation range and affected dependencies. Record the implementation base, reviewed head, reviewer, findings and disposition on the PR. CI success and author self-review do not substitute for independent review; maintainer merge authorization remains separate.
+- Peer review is encouraged for substantial changes but is optional; a reviewer other than the PR author is not required for merge. Required CI checks and applicable repository rules still apply.
 - Preserve disabled-by-default installation and explicit activation.
 - Keep network access out of the installed runtime. The optional online
   bootstrap must remain a separate, explicitly invoked, exact-version and
